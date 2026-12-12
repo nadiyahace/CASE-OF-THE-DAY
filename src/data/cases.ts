@@ -1,4 +1,4 @@
-import type { CharacterId } from './sprites.ts';
+import type { CharacterId } from './sprites';
 
 export interface CaseFile {
   id: string;

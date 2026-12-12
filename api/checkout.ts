@@ -1,4 +1,4 @@
-import { getAdminAuth } from './_firebaseAdmin.ts';
+import { getAdminAuth } from './_firebaseAdmin';
 
 export interface ApiRequest {
   method?: string;

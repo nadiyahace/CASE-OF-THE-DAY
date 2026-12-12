@@ -2,8 +2,8 @@ import {
   getColdCasesArchive,
   getDailyCaseFromStoreOrGenerate,
   toPublicCase,
-} from './_caseStore.ts';
-import type { ApiRequest, ApiResponse } from './interrogate.ts';
+} from './_caseStore';
+import type { ApiRequest, ApiResponse } from './interrogate';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   if (req.method !== 'GET') {

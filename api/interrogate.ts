@@ -1,5 +1,5 @@
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory, Type } from '@google/genai';
-import { resolveCaseForInterrogation } from './_caseStore.ts';
+import { resolveCaseForInterrogation } from './_caseStore';
 
 interface DialogueEntry {
   role: 'you' | 'suspect';
@@ -102,8 +102,19 @@ function checkRateLimit(ip: string): { allowed: boolean; retryAfterSeconds: numb
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+const PRIMARY_GEMINI_MODEL = 'gemini-2.5-flash';
+const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+let activeGeminiModel: string = PRIMARY_GEMINI_MODEL;
+
+function isModelNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = (err as { status?: unknown }).status;
+  const message = String((err as { message?: unknown }).message ?? '');
+  return status === 404 || /NOT_FOUND|not found|no longer available/i.test(message);
+}
+
 function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
@@ -121,13 +132,42 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-function parseBody(rawBody: unknown): InterrogateRequestBody | null {
+async function readRequestBody(req: ApiRequest): Promise<InterrogateRequestBody | null> {
+  let rawBody = req.body;
+
+  if (
+    rawBody === undefined &&
+    typeof (req as unknown as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function'
+  ) {
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req as unknown as AsyncIterable<Uint8Array | string>) {
+        chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : Buffer.from(chunk));
+      }
+      if (chunks.length > 0) {
+        rawBody = Buffer.concat(chunks).toString('utf8');
+      }
+    } catch {
+      return null;
+    }
+  }
+
   if (rawBody === null || rawBody === undefined) {
     return null;
   }
   if (typeof rawBody === 'string') {
     try {
       const parsed = JSON.parse(rawBody);
+      return typeof parsed === 'object' && parsed !== null
+        ? (parsed as InterrogateRequestBody)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  if (Buffer.isBuffer(rawBody)) {
+    try {
+      const parsed = JSON.parse(rawBody.toString('utf8'));
       return typeof parsed === 'object' && parsed !== null
         ? (parsed as InterrogateRequestBody)
         : null;
@@ -168,6 +208,7 @@ function sanitizeClueList(raw: unknown): string[] {
 function sanitizeReplyStyle(raw: string): string {
   const cleaned = raw
     .trim()
+    .replace(/\*/g, '')
     .replace(/\s*[—–]\s*/g, ', ')
     .replace(/;/g, ',')
     .replace(/\s{2,}/g, ' ');
@@ -192,7 +233,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   }
 
   try {
-    const body = parseBody(req.body);
+    const body = await readRequestBody(req);
     if (!body) {
       res.status(400).json({ error: 'Invalid request payload.' });
       return;
@@ -280,8 +321,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
     const ai = getAiClient();
     if (!ai) {
-      res.status(503).json({
-        error: 'The interrogation room is temporarily unavailable. Please try again later.',
+      res.status(500).json({
+        error: 'Server configuration error. Interrogation API key is missing.',
       });
       return;
     }
@@ -354,7 +395,7 @@ TURN RATING RULES ("turnRating"):
 STRICT STYLE RULES FOR "reply":
 - Write 1 to 2 punchy, natural, in-character spoken sentences reacting directly to the detective's line.
 - Keep your tone grounded in noir thriller interrogation dialogue with no stage directions or asterisks.
-- Use ONLY periods, plain commas and hyphens. NEVER use em-dashes, en-dashes, semicolons or Oxford commas.`;
+- Use ONLY periods, plain commas and hyphens. NEVER use em-dashes, en-dashes, semicolons, Oxford commas or AI buzzwords.`;
 
     const prompt = `TRANSCRIPT SO FAR:
 ${transcriptText}
@@ -367,111 +408,139 @@ DETECTIVE'S NEW LINE (Turn ${turnNumber}/10):
 
 Classify inputCategory ("evidence" | "question" | "ragebait"), compute stressDelta and newStressLevel (0-100), update matchedClues, set confessed and snapped accurately, update trust (0-100), determine outcome and turnRating and write your 1 to 2 sentence in-character reply.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: prompt,
-      config: {
-        systemInstruction,
-        safetySettings: [
-          {
-            category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-            threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-            threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-          },
-        ],
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            inputCategory: {
-              type: Type.STRING,
-              enum: ['evidence', 'question', 'ragebait'],
-              description:
-                'Category of the detective line: evidence, question or ragebait (insults, memes, slang, trolling or gibberish).',
-            },
-            stressDelta: {
-              type: Type.INTEGER,
-              description: 'Change in stress level for this turn.',
-            },
-            newStressLevel: {
-              type: Type.INTEGER,
-              description: 'Updated stress score clamped from 0 to 100.',
-            },
-            matchedClues: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description:
-                'Specific case clues, alibi holes or contradictions referenced across the conversation so far.',
-            },
-            confessed: {
-              type: Type.BOOLEAN,
-              description:
-                'True only if matchedClues has at least 2 items, newStressLevel is 65 to 85 and inputCategory is not ragebait.',
-            },
-            snapped: {
-              type: Type.BOOLEAN,
-              description: 'True when newStressLevel reaches 95 or higher and suspect demands a lawyer.',
-            },
-            trust: {
-              type: Type.INTEGER,
-              description: 'Updated hidden trust score from 0 to 100.',
-            },
-            outcome: {
-              type: Type.STRING,
-              enum: ['ongoing', 'confessed', 'snitch', 'attacked', 'snapped'],
-              description: 'Interrogation state after this turn.',
-            },
-            turnRating: {
-              type: Type.STRING,
-              enum: ['BAD', 'GOOD', 'GREAT', 'GOTTHEM'],
-              description: 'Quality rating of the detective line.',
-            },
-            reply: {
-              type: Type.STRING,
-              description:
-                '1 to 2 punchy, in-character sentences using only periods, plain commas and hyphens.',
-            },
-          },
-          propertyOrdering: [
-            'inputCategory',
-            'stressDelta',
-            'newStressLevel',
-            'matchedClues',
-            'confessed',
-            'snapped',
-            'trust',
-            'outcome',
-            'turnRating',
-            'reply',
-          ],
-          required: [
-            'inputCategory',
-            'stressDelta',
-            'newStressLevel',
-            'matchedClues',
-            'confessed',
-            'snapped',
-            'trust',
-            'outcome',
-            'turnRating',
-            'reply',
-          ],
+    const requestConfig = {
+      systemInstruction,
+      safetySettings: [
+        {
+          category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+          threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
         },
+        {
+          category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+          threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+          threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+          threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+        },
+      ],
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          inputCategory: {
+            type: Type.STRING,
+            enum: ['evidence', 'question', 'ragebait'],
+            description:
+              'Category of the detective line: evidence, question or ragebait (insults, memes, slang, trolling or gibberish).',
+          },
+          stressDelta: {
+            type: Type.INTEGER,
+            description: 'Change in stress level for this turn.',
+          },
+          newStressLevel: {
+            type: Type.INTEGER,
+            description: 'Updated stress score clamped from 0 to 100.',
+          },
+          matchedClues: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description:
+              'Specific case clues, alibi holes or contradictions referenced across the conversation so far.',
+          },
+          confessed: {
+            type: Type.BOOLEAN,
+            description:
+              'True only if matchedClues has at least 2 items, newStressLevel is 65 to 85 and inputCategory is not ragebait.',
+          },
+          snapped: {
+            type: Type.BOOLEAN,
+            description: 'True when newStressLevel reaches 95 or higher and suspect demands a lawyer.',
+          },
+          trust: {
+            type: Type.INTEGER,
+            description: 'Updated hidden trust score from 0 to 100.',
+          },
+          outcome: {
+            type: Type.STRING,
+            enum: ['ongoing', 'confessed', 'snitch', 'attacked', 'snapped'],
+            description: 'Interrogation state after this turn.',
+          },
+          turnRating: {
+            type: Type.STRING,
+            enum: ['BAD', 'GOOD', 'GREAT', 'GOTTHEM'],
+            description: 'Quality rating of the detective line.',
+          },
+          reply: {
+            type: Type.STRING,
+            description:
+              '1 to 2 punchy, in-character sentences using only periods, plain commas and hyphens.',
+          },
+        },
+        propertyOrdering: [
+          'inputCategory',
+          'stressDelta',
+          'newStressLevel',
+          'matchedClues',
+          'confessed',
+          'snapped',
+          'trust',
+          'outcome',
+          'turnRating',
+          'reply',
+        ],
+        required: [
+          'inputCategory',
+          'stressDelta',
+          'newStressLevel',
+          'matchedClues',
+          'confessed',
+          'snapped',
+          'trust',
+          'outcome',
+          'turnRating',
+          'reply',
+        ],
       },
-    });
+    };
 
-    const rawText = (response.text ?? '').trim();
+    let response;
+    try {
+      try {
+        response = await ai.models.generateContent({
+          model: activeGeminiModel,
+          contents: prompt,
+          config: requestConfig,
+        });
+      } catch (primaryErr: unknown) {
+        if (activeGeminiModel !== FALLBACK_GEMINI_MODEL && isModelNotFoundError(primaryErr)) {
+          activeGeminiModel = FALLBACK_GEMINI_MODEL;
+          response = await ai.models.generateContent({
+            model: activeGeminiModel,
+            contents: prompt,
+            config: requestConfig,
+          });
+        } else {
+          throw primaryErr;
+        }
+      }
+    } catch (geminiError: unknown) {
+      console.error('Gemini interrogation call failed:', geminiError);
+      res.status(502).json({
+        error: 'Unable to reach the interrogation room right now. Please try again.',
+      });
+      return;
+    }
+
+    const rawText = (response.text ?? '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
     if (!rawText) {
       res.status(502).json({
         error: 'The suspect stayed silent. Please try your question again.',
@@ -479,7 +548,15 @@ Classify inputCategory ("evidence" | "question" | "ragebait"), compute stressDel
       return;
     }
 
-    const parsed = JSON.parse(rawText) as Partial<GeminiVerdict>;
+    let parsed: Partial<GeminiVerdict>;
+    try {
+      parsed = JSON.parse(rawText) as Partial<GeminiVerdict>;
+    } catch {
+      res.status(502).json({
+        error: 'The suspect muttered something unintelligible. Please ask again.',
+      });
+      return;
+    }
 
     const inputCategory: InputCategory =
       parsed.inputCategory === 'evidence' ||

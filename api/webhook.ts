@@ -1,6 +1,6 @@
 import type { Readable } from 'node:stream';
 import { webhooks } from '@polar-sh/sdk/2026-04';
-import { FieldValue, getAdminDb } from './_firebaseAdmin.ts';
+import { FieldValue, getAdminDb } from './_firebaseAdmin';
 
 export const config = {
   api: {

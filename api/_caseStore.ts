@@ -1,7 +1,7 @@
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory, Type } from '@google/genai';
-import { CASES, getDailyCase, type CaseFile, type PublicCaseFile } from '../src/data/cases.ts';
-import type { CharacterId } from '../src/data/sprites.ts';
-import { FieldValue, getAdminDb, hasFirebaseAdminConfig } from './_firebaseAdmin.ts';
+import { CASES, getDailyCase, type CaseFile, type PublicCaseFile } from '../src/data/cases';
+import type { CharacterId } from '../src/data/sprites';
+import { FieldValue, getAdminDb, hasFirebaseAdminConfig } from './_firebaseAdmin';
 
 const VALID_CHARACTER_IDS: CharacterId[] = ['male', 'female', 'male2'];
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -151,7 +151,7 @@ export function toPublicCase(caseFile: CaseFile): PublicCaseFile {
 }
 
 async function generateDailyCaseWithGemini(todayKey: string): Promise<CaseFile | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
@@ -182,100 +182,117 @@ GUARDRAILS:
 - No gratuitous gore, torture, self-harm, slurs, hate speech or sexual content.
 - STRICT PUNCTUATION: Use ONLY periods, plain commas and hyphens. NEVER use em-dashes, en-dashes, semicolons or Oxford commas.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: prompt,
-      config: {
-        safetySettings: [
-          {
-            category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-            threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-            threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-            threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-          },
-        ],
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            caseTitle: {
-              type: Type.STRING,
-              description: 'Uppercase noir mystery title, 2 to 5 words.',
-            },
-            suspectName: {
-              type: Type.STRING,
-              description: 'Uppercase 100% fictional suspect full name.',
-            },
-            age: {
-              type: Type.INTEGER,
-              description: 'Suspect age between 24 and 62.',
-            },
-            description: {
-              type: Type.STRING,
-              description: '2-sentence case briefing stating the crime, time and suspect alibi.',
-            },
-            clues: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: 'Exactly 3 crisp investigative clues.',
-            },
-            evidence: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: 'Exactly 3 concrete physical or digital evidence items.',
-            },
-            witnessTestimony: {
-              type: Type.STRING,
-              description: '1 short witness quote contradicting the suspect alibi.',
-            },
-            secretTruth: {
-              type: Type.STRING,
-              description: 'Exact true sequence of what the suspect did and why.',
-            },
-            accompliceName: {
-              type: Type.STRING,
-              description: '100% fictional accomplice or handler full name.',
-            },
-            initialStress: {
-              type: Type.INTEGER,
-              description: 'Starting stress from 18 to 30.',
-            },
-            initialTrust: {
-              type: Type.INTEGER,
-              description: 'Starting trust from 10 to 20.',
-            },
-            openingLine: {
-              type: Type.STRING,
-              description: '1 to 2 punchy defensive opening sentences from the suspect.',
-            },
-          },
-          required: [
-            'caseTitle',
-            'suspectName',
-            'age',
-            'description',
-            'clues',
-            'evidence',
-            'witnessTestimony',
-            'secretTruth',
-            'accompliceName',
-            'initialStress',
-            'initialTrust',
-            'openingLine',
-          ],
+    const dailyCaseConfig = {
+      safetySettings: [
+        {
+          category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+          threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
         },
+        {
+          category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+          threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+          threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+          threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+        },
+      ],
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          caseTitle: {
+            type: Type.STRING,
+            description: 'Uppercase noir mystery title, 2 to 5 words.',
+          },
+          suspectName: {
+            type: Type.STRING,
+            description: 'Uppercase 100% fictional suspect full name.',
+          },
+          age: {
+            type: Type.INTEGER,
+            description: 'Suspect age between 24 and 62.',
+          },
+          description: {
+            type: Type.STRING,
+            description: '2-sentence case briefing stating the crime, time and suspect alibi.',
+          },
+          clues: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: 'Exactly 3 crisp investigative clues.',
+          },
+          evidence: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: 'Exactly 3 concrete physical or digital evidence items.',
+          },
+          witnessTestimony: {
+            type: Type.STRING,
+            description: '1 short witness quote contradicting the suspect alibi.',
+          },
+          secretTruth: {
+            type: Type.STRING,
+            description: 'Exact true sequence of what the suspect did and why.',
+          },
+          accompliceName: {
+            type: Type.STRING,
+            description: '100% fictional accomplice or handler full name.',
+          },
+          initialStress: {
+            type: Type.INTEGER,
+            description: 'Starting stress from 18 to 30.',
+          },
+          initialTrust: {
+            type: Type.INTEGER,
+            description: 'Starting trust from 10 to 20.',
+          },
+          openingLine: {
+            type: Type.STRING,
+            description: '1 to 2 punchy defensive opening sentences from the suspect.',
+          },
+        },
+        required: [
+          'caseTitle',
+          'suspectName',
+          'age',
+          'description',
+          'clues',
+          'evidence',
+          'witnessTestimony',
+          'secretTruth',
+          'accompliceName',
+          'initialStress',
+          'initialTrust',
+          'openingLine',
+        ],
       },
-    });
+    };
+
+    let response;
+    try {
+      response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: dailyCaseConfig,
+      });
+    } catch (primaryErr: unknown) {
+      const status = (primaryErr as { status?: unknown })?.status;
+      const msg = String((primaryErr as { message?: unknown })?.message ?? '');
+      if (status === 404 || /NOT_FOUND|not found|no longer available/i.test(msg)) {
+        response = await ai.models.generateContent({
+          model: 'gemini-3.5-flash-lite',
+          contents: prompt,
+          config: dailyCaseConfig,
+        });
+      } else {
+        throw primaryErr;
+      }
+    }
 
     const rawText = (response.text ?? '').trim();
     if (!rawText) return null;
@@ -337,14 +354,10 @@ export async function getDailyCaseFromStoreOrGenerate(): Promise<{
     } catch (err) {
       console.error('Daily case Firestore lookup/write error:', err);
     }
-  } else {
-    const generated = await generateDailyCaseWithGemini(todayKey);
-    if (generated) {
-      cacheCase(generated);
-      return { dateKey: todayKey, dailyCase: generated };
-    }
   }
 
+  // Without shared Firestore persistence across Vercel serverless functions,
+  // use the deterministic built-in daily case so /api/interrogate always resolves it.
   const fallback = { ...getDailyCase(), dateKey: todayKey };
   cacheCase(fallback);
   return { dateKey: todayKey, dailyCase: fallback };
