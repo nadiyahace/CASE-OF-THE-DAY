@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Authenticated users may read only their own users/{uid} unlock document.
+    // All client-side writes are denied. Only server-side firebase-admin writes unlock state.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Anyone may read cached daily_cases documents. Only server-side firebase-admin may write them.
+    match /daily_cases/{dateKey} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

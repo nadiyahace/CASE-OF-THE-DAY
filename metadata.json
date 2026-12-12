@@ -1,0 +1,6 @@
+{
+  "name": "CASE OF THE DAY",
+  "description": "Daily criminal interrogation mini-game. Read the dossier, apply pressure and crack the suspect in 10 turns.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

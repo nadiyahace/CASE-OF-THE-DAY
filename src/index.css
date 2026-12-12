@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Barlow Condensed', system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html,
+  body {
+    background-color: #000000;
+    color: #ffffff;
+    font-family: var(--font-body);
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-container {
+  container-type: size;
+}
+
+/* Echoed 3D-style dark drop shadows matching reference PNGs */
+.title-echo {
+  text-shadow:
+    -0.4cqw 0.4cqw 0 rgba(0, 0, 0, 0.55),
+    -0.8cqw 0.8cqw 0 rgba(0, 0, 0, 0.35),
+    -1.2cqw 1.2cqw 0 rgba(0, 0, 0, 0.18);
+}
+
+.banner-echo {
+  text-shadow:
+    -0.35cqw 0.35cqw 0 rgba(0, 0, 0, 0.65),
+    -0.75cqw 0.75cqw 0 rgba(0, 0, 0, 0.4),
+    -1.15cqw 1.15cqw 0 rgba(0, 0, 0, 0.22);
+}
+
+/* Subtle idle breathing loop (3px vertical) */
+@keyframes idleBreath {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
+}
+
+/* Stress micro-tremor (Sweet Spot: 65-85) */
+@keyframes tremorSubtle {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-1.2px, 0.8px, 0); }
+  50% { transform: translate3d(1.2px, -0.6px, 0); }
+  75% { transform: translate3d(-0.8px, -0.8px, 0); }
+}
+
+/* Danger fast tremor (Danger Zone: 86-100) */
+@keyframes tremorFast {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.01); }
+  20% { transform: translate3d(-3px, 1.5px, 0) scale(1.015); }
+  40% { transform: translate3d(3px, -2px, 0) scale(1.01); }
+  60% { transform: translate3d(-2.5px, -1.5px, 0) scale(1.02); }
+  80% { transform: translate3d(2.5px, 2px, 0) scale(1.01); }
+}
+
+/* Title Screen 5px stage micro-shake on stamp impact */
+@keyframes titleMicroShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 4px, 0); }
+  45% { transform: translate3d(5px, -3px, 0); }
+  70% { transform: translate3d(-3px, 2px, 0); }
+  88% { transform: translate3d(2px, -1px, 0); }
+}
+
+/* Door slam 4px screen shake */
+@keyframes doorSlamShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  22% { transform: translate3d(-4px, 3px, 0); }
+  50% { transform: translate3d(4px, -2px, 0); }
+  78% { transform: translate3d(-2px, 1px, 0); }
+}
+
+/* Aggressive 9px camera shake on verdict stamp slams */
+@keyframes heavySlamShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-9px, 7px, 0); }
+  25% { transform: translate3d(9px, -7px, 0); }
+  38% { transform: translate3d(-8px, -5px, 0); }
+  52% { transform: translate3d(8px, 6px, 0); }
+  66% { transform: translate3d(-5px, 3px, 0); }
+  82% { transform: translate3d(4px, -2px, 0); }
+}
+
+/* Overhead fluorescent spotlight flicker-on sequence: opacity 0 -> 0.85 -> 0.2 -> 1 */
+@keyframes spotlightFlicker {
+  0% { opacity: 0; }
+  24% { opacity: 0.85; }
+  44% { opacity: 0.2; }
+  72% { opacity: 1; }
+  84% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+
+/* Gentle overhead spotlight shimmer after entry */
+@keyframes spotlightShimmer {
+  0%, 100% { opacity: 0.92; filter: brightness(1); }
+  35% { opacity: 0.98; filter: brightness(1.04); }
+  70% { opacity: 0.9; filter: brightness(0.97); }
+}
+
+/* Danger vignette heartbeat */
+@keyframes dangerHeartbeat {
+  0%, 100% { opacity: 0.42; }
+  18% { opacity: 0.88; }
+  34% { opacity: 0.52; }
+  50% { opacity: 0.94; }
+  75% { opacity: 0.44; }
+}
+
+/* Gauge emerald & crimson pulses */
+@keyframes emeraldGlowPulse {
+  0%, 100% { box-shadow: 0 0 1.2cqw rgba(46, 125, 50, 0.45); }
+  50% { box-shadow: 0 0 2.4cqw rgba(110, 231, 135, 0.85); }
+}
+
+@keyframes crimsonGlowPulse {
+  0%, 100% { box-shadow: 0 0 1.4cqw rgba(194, 39, 60, 0.55); }
+  50% { box-shadow: 0 0 2.8cqw rgba(255, 107, 126, 0.95); }
+}
+
+.animate-idle-breath {
+  animation: idleBreath 3.4s ease-in-out infinite;
+}
+
+.animate-tremor-subtle {
+  animation: tremorSubtle 0.22s infinite linear;
+}
+
+.animate-tremor-fast {
+  animation: tremorFast 0.11s infinite linear;
+}
+
+.animate-title-micro-shake {
+  animation: titleMicroShake 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-door-slam-shake {
+  animation: doorSlamShake 0.24s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-heavy-slam-shake {
+  animation: heavySlamShake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-spotlight-entry {
+  animation:
+    spotlightFlicker 0.85s ease-out forwards,
+    spotlightShimmer 5s ease-in-out 0.85s infinite;
+}
+
+.animate-spotlight-shimmer {
+  animation: spotlightShimmer 5s ease-in-out infinite;
+}
+
+.animate-danger-heartbeat {
+  animation: dangerHeartbeat 1.15s ease-in-out infinite;
+}
+
+.animate-emerald-pulse {
+  animation: emeraldGlowPulse 1.8s ease-in-out infinite;
+}
+
+.animate-crimson-pulse {
+  animation: crimsonGlowPulse 0.9s ease-in-out infinite;
+}
+
+/* Crisp thin scrollbar inside dialogue log and dossier */
+.dossier-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.dossier-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dossier-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.35);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-idle-breath,
+  .animate-tremor-subtle,
+  .animate-tremor-fast,
+  .animate-title-micro-shake,
+  .animate-door-slam-shake,
+  .animate-heavy-slam-shake,
+  .animate-spotlight-entry,
+  .animate-spotlight-shimmer,
+  .animate-danger-heartbeat,
+  .animate-emerald-pulse,
+  .animate-crimson-pulse {
+    animation: none !important;
+  }
+}
