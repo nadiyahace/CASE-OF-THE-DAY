@@ -1,4 +1,4 @@
-import { getAdminAuth } from './_firebaseAdmin';
+import { getAdminAuth } from './_firebaseAdmin.js';
 
 export interface ApiRequest {
   method?: string;

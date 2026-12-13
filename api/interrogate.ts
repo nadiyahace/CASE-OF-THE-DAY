@@ -1,5 +1,5 @@
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory, Type } from '@google/genai';
-import { resolveCaseForInterrogation } from './_caseStore';
+import { resolveCaseForInterrogation } from './_caseStore.js';
 
 interface DialogueEntry {
   role: 'you' | 'suspect';

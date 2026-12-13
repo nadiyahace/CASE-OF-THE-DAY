@@ -1,7 +1,12 @@
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory, Type } from '@google/genai';
-import { CASES, getDailyCase, type CaseFile, type PublicCaseFile } from '../src/data/cases';
-import type { CharacterId } from '../src/data/sprites';
-import { FieldValue, getAdminDb, hasFirebaseAdminConfig } from './_firebaseAdmin';
+import {
+  CASES,
+  getDailyCase,
+  type CaseFile,
+  type CharacterId,
+  type PublicCaseFile,
+} from './_casesData.js';
+import { FieldValue, getAdminDb, hasFirebaseAdminConfig } from './_firebaseAdmin.js';
 
 const VALID_CHARACTER_IDS: CharacterId[] = ['male', 'female', 'male2'];
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
