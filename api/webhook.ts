@@ -1,6 +1,7 @@
 import type { Readable } from 'node:stream';
 import { webhooks } from '@polar-sh/sdk/2026-04';
-import { FieldValue, getAdminDb } from './_firebaseAdmin.js';
+import { cert, getApp, getApps, initializeApp, type ServiceAccount } from 'firebase-admin/app';
+import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 export const config = {
   api: {
@@ -18,6 +19,61 @@ export interface WebhookResponse {
   status: (code: number) => WebhookResponse;
   json: (payload: unknown) => void;
   setHeader: (name: string, value: string) => void;
+}
+
+function parseServiceAccount(raw: string): ServiceAccount | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'MY_FIREBASE_SERVICE_ACCOUNT_KEY') return null;
+
+  let jsonText = trimmed;
+  if (!trimmed.startsWith('{')) {
+    try {
+      jsonText = Buffer.from(trimmed, 'base64').toString('utf8');
+    } catch {
+      return null;
+    }
+  }
+
+  try {
+    const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+    if (typeof parsed.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    if (
+      typeof parsed.project_id === 'string' &&
+      typeof parsed.client_email === 'string' &&
+      typeof parsed.private_key === 'string'
+    ) {
+      return parsed as unknown as ServiceAccount;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getFirebaseAdminApp() {
+  if (getApps().length > 0) {
+    return getApp();
+  }
+
+  const rawKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  if (!rawKey || rawKey === 'MY_FIREBASE_SERVICE_ACCOUNT_KEY') {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY is not configured.');
+  }
+
+  const serviceAccount = parseServiceAccount(rawKey);
+  if (!serviceAccount) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY is invalid JSON.');
+  }
+
+  return initializeApp({
+    credential: cert(serviceAccount),
+  });
+}
+
+function getAdminDb(): Firestore {
+  return getFirestore(getFirebaseAdminApp(), '(default)');
 }
 
 async function readRawBody(req: WebhookRequest): Promise<Buffer> {
