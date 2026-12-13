@@ -144,13 +144,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const polarAccessToken = process.env.POLAR_ACCESS_TOKEN;
-  const polarProductId = process.env.POLAR_PRODUCT_ID;
+  const polarAccessToken = (process.env.POLAR_ACCESS_TOKEN || '').trim();
+  const productId = (process.env.POLAR_PRODUCT_ID || '').trim();
   if (
     !polarAccessToken ||
     polarAccessToken === 'MY_POLAR_ACCESS_TOKEN' ||
-    !polarProductId ||
-    polarProductId === 'MY_POLAR_PRODUCT_ID'
+    !productId ||
+    productId === 'MY_POLAR_PRODUCT_ID'
   ) {
     res.status(503).json({ error: 'Checkout is not configured yet. Please try again later.' });
     return;
@@ -166,9 +166,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   try {
     const payload: Record<string, unknown> = {
-      products: [polarProductId],
+      products: [productId],
       metadata: {
         uid,
+        firebaseUid: uid,
       },
       success_url: successUrl,
     };
