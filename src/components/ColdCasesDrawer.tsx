@@ -202,7 +202,7 @@ export const ColdCasesDrawer: React.FC<ColdCasesDrawerProps> = ({
         {!coldCasesUnlocked && !verifyingCheckout && (
           <div className="mt-[1.1cqw] rounded-[0.9cqw] bg-[#1A1D26] border border-[#FAD3B1]/40 p-[1.2cqw] flex flex-col gap-[0.8cqw] shadow-lg">
             <p className="text-[1.15cqw] font-medium text-white/90 leading-snug">
-              Unlock all archived cases to replay anytime across any device. One-time pass.
+              Sign in with Google and pay $10 one time to unlock and replay all archived cold cases anytime across any device.
             </p>
 
             {!user ? (
@@ -210,18 +210,18 @@ export const ColdCasesDrawer: React.FC<ColdCasesDrawerProps> = ({
                 type="button"
                 onClick={handleSignInToUnlock}
                 disabled={authBusy}
-                className="w-full py-[0.75cqw] px-[1.2cqw] rounded-[0.7cqw] bg-[#FAD3B1] hover:bg-[#fce0c5] active:scale-[0.99] text-[#1A1412] font-display font-extrabold uppercase tracking-[0.06em] text-[1.45cqw] leading-none transition-all cursor-pointer disabled:opacity-60"
+                className="w-full py-[0.75cqw] px-[1.2cqw] rounded-[0.7cqw] bg-[#FAD3B1] hover:bg-[#fce0c5] active:scale-[0.99] text-[#1A1412] font-display font-extrabold uppercase tracking-[0.05em] text-[1.3cqw] leading-tight transition-all cursor-pointer disabled:opacity-60"
               >
-                {authBusy ? 'SIGNING IN...' : 'SIGN IN WITH GOOGLE TO UNLOCK'}
+                {authBusy ? 'SIGNING IN...' : 'SIGN IN WITH GOOGLE TO UNLOCK ($10 ONE-TIME)'}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleCheckout}
                 disabled={checkoutBusy}
-                className="w-full py-[0.75cqw] px-[1.2cqw] rounded-[0.7cqw] bg-[#FAD3B1] hover:bg-[#fce0c5] active:scale-[0.99] text-[#1A1412] font-display font-extrabold uppercase tracking-[0.06em] text-[1.5cqw] leading-none transition-all cursor-pointer disabled:opacity-60"
+                className="w-full py-[0.75cqw] px-[1.2cqw] rounded-[0.7cqw] bg-[#FAD3B1] hover:bg-[#fce0c5] active:scale-[0.99] text-[#1A1412] font-display font-extrabold uppercase tracking-[0.05em] text-[1.35cqw] leading-tight transition-all cursor-pointer disabled:opacity-60"
               >
-                {checkoutBusy ? 'OPENING CHECKOUT...' : 'UNLOCK COLD CASES - $10'}
+                {checkoutBusy ? 'OPENING CHECKOUT...' : 'PAY $10 ONE TIME TO UNLOCK ALL CASES'}
               </button>
             )}
 
